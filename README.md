@@ -4,6 +4,12 @@
 
 零第三方依赖（仅需 Node.js ≥ 16），Leaflet 已本地化到 `public/vendor/leaflet`，双击即用的本地服务。
 
+## 在线演示（GitHub Pages）
+
+- 演示地址：<https://sixion.github.io/DJI-/>
+- 仓库地址：<https://github.com/Sixion/DJI->
+- Pages 演示版为纯前端静态站点（`gh-pages` 分支 = `public/` 目录内容），所有规划/倾斜摄影/统计/KMZ 导出（含合并 KMZ）功能都可用；**没有 Node 后端，保存航线会存到浏览器 localStorage**（界面左上角有“演示模式”提示）。需要服务器端保存/共享航线请在本机 `npm start` 运行完整版。
+
 ## 快速开始
 
 ```bash
@@ -140,6 +146,13 @@ public/
 data/routes/              已保存航线（运行时生成）
 tools/test_core.js        核心模块 Node 自测（生成样例 KMZ 并做结构校验）
 ```
+
+## 部署 / 分支说明
+
+- `main`：完整源码（含本地 Node 服务 `server.js`、测试与文档），`npm start` 即可运行。
+- `gh-pages`：仅 `public/` 静态资源（含 `.nojekyll`），由 GitHub Pages 直接托管，对应 <https://sixion.github.io/DJI-/>；修改前端后把 `public/` 同步到 `gh-pages` 分支根目录即可更新演示站。
+- 前端资源使用相对路径，根路径（`http://127.0.0.1:5178/`）与项目子路径（`https://sixion.github.io/DJI-/`）都能正常加载。
+- 无后端环境判定（`app.js` 的 `IS_DEMO`）：`*.github.io`、`file://` 或 URL 带 `?demo` 时自动切换为 localStorage 存储航线。
 
 ## 已知限制
 
