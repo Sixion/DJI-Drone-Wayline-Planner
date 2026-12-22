@@ -1,5 +1,7 @@
 # DJI Drone Wayline Planner · 无人机航线规划
 
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+
 本地 Web 版无人机航线规划软件：在浏览器地图上规划航线，支持 **手绘航点**、**区域自动航测（正射 + 倾斜摄影测量）**、**环绕 / 兴趣点航线**，并一键导出 **DJI WPML 航线（.kmz）** 以及 KML / GeoJSON / CSV / 项目 JSON。
 
 零第三方依赖（仅需 Node.js ≥ 16），Leaflet 已本地化到 `public/vendor/leaflet`，双击即用的本地服务。
@@ -153,6 +155,10 @@ tools/test_core.js        核心模块 Node 自测（生成样例 KMZ 并做结�
 - `gh-pages`：仅 `public/` 静态资源（含 `.nojekyll`），由 GitHub Pages 直接托管，对应 <https://sixion.github.io/DJI-Drone-Wayline-Planner/>；修改前端后把 `public/` 同步到 `gh-pages` 分支根目录即可更新演示站。
 - 前端资源使用相对路径，根路径（`http://127.0.0.1:5178/`）与项目子路径（`https://sixion.github.io/DJI-Drone-Wayline-Planner/`）都能正常加载。
 - 无后端环境判定（`app.js` 的 `IS_DEMO`）：`*.github.io`、`file://` 或 URL 带 `?demo` 时自动切换为 localStorage 存储航线。
+
+## 开源协议
+
+本项目采用 [MIT License](LICENSE) 开源（Copyright (c) 2026 Sixion）。`public/vendor/leaflet` 为 Leaflet 1.9.4（BSD-2-Clause，见其文件头声明）。
 
 ## 已知限制
 
