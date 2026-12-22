@@ -1,0 +1,9 @@
+# runtime data (server saves routes here)
+data/routes/
+# test / build artifacts
+tools/out/
+tools/tmp/
+node_modules/
+*.log
+.DS_Store
+Thumbs.db

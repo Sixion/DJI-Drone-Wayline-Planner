@@ -1,0 +1,14 @@
+{
+  "name": "drone-wayline-planner",
+  "version": "1.0.0",
+  "private": true,
+  "description": "本地 Web 无人机航线规划软件：手绘航点 / 区域航测（正射+倾斜摄影）/ 环绕航线，支持导出 DJI WPML KMZ、KML、GeoJSON、CSV",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node tools/test_core.js"
+  },
+  "engines": {
+    "node": ">=16"
+  }
+}

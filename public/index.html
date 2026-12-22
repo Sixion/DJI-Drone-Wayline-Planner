@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>无人机航线规划</title>
+<link rel="stylesheet" href="vendor/leaflet/leaflet.css?v=1.9.4">
+<link rel="stylesheet" href="css/style.css?v=20261222i">
+</head>
+<body>
+<div id="app">
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo">✈</div>
+      <div>
+        <div class="brand-name">无人机航线规划</div>
+        <div class="brand-sub">Wayline Planner · 航测 / 倾斜摄影 / 环绕</div>
+      </div>
+    </div>
+    <div class="title-wrap">
+      <input id="routeName" placeholder="航线名称" maxlength="60">
+      <span id="routeTypeBadge" class="badge">手绘航点</span>
+    </div>
+    <div class="top-actions">
+      <button id="btnNew" class="btn ghost">新建</button>
+      <button id="btnSave" class="btn primary">保存航线</button>
+      <div class="menu" id="exportWrap">
+        <button id="btnExport" class="btn ghost">导出 ▾</button>
+        <div id="exportMenu" class="menu-pop" hidden>
+          <button data-export="kmz"><b>DJI WPML 航线 (.kmz)</b><span>Pilot 2 / 司空 2 导入；Mavic 4 Pro 超 200 航点自动拆分打包</span></button>
+          <button data-export="kml">Google Earth (.kml)</button>
+          <button data-export="geojson">GeoJSON (.geojson)</button>
+          <button data-export="csv">航点表格 (.csv)</button>
+          <button data-export="json">项目文件 (.json)</button>
+          <hr>
+          <button data-export="import">导入项目文件 (.json)…</button>
+          <button data-export="merge"><b>合并 KMZ 文件（选 2 个以上）…</b><span>按文件名顺序把多个 WPML KMZ 合成一条航线</span></button>
+        </div>
+      </div>
+      <input type="file" id="fileImport" accept=".json,application/json" hidden>
+      <input type="file" id="fileMerge" accept=".kmz,application/vnd.google-earth.kmz" multiple hidden>
+    </div>
+  </header>
+
+  <aside id="leftPanel" class="panel left">
+    <section class="card">
+      <div class="card-title">已保存航线 <span id="routeCount" class="muted small"></span></div>
+      <div id="demoModeNote" class="muted small" hidden style="margin-bottom:6px;line-height:1.5">GitHub Pages 演示模式：航线保存在浏览器本地（localStorage），无 Node 后端；“保存航线”即保存到本机浏览器。</div>
+      <div id="routeList" class="route-list"><div class="muted small">加载中…</div></div>
+    </section>
+
+    <section class="card">
+      <div class="card-title">规划模式</div>
+      <div class="tabs" id="modeTabs">
+        <button data-tab="hand" class="tab active">手绘航点</button>
+        <button data-tab="survey" class="tab">区域航测</button>
+        <button data-tab="orbit" class="tab">环绕航线</button>
+      </div>
+
+      <!-- 手绘航点 -->
+      <div id="tab-hand" class="tab-pane active">
+        <p class="hint">点击地图添加航点；航点可拖动调整位置；在右侧航点列表中设置高度、速度、云台与动作。</p>
+        <div class="row">
+          <button id="btnDrawHand" class="btn primary block">开始点击添加航点</button>
+        </div>
+        <div class="row two">
+          <label>默认高度 (m)<input id="handAlt" type="number" min="5" max="1500" value="80"></label>
+          <label>默认云台俯仰 (°)<input id="handGimbal" type="number" min="-90" max="30" value="-90"></label>
+        </div>
+        <div class="row two">
+          <button id="btnReverse" class="btn ghost">反转航线</button>
+          <button id="btnClearWps" class="btn danger-ghost">清空航点</button>
+        </div>
+        <p class="hint" id="handHint"></p>
+      </div>
+
+      <!-- 区域航测 -->
+      <div id="tab-survey" class="tab-pane">
+        <div class="step">
+          <div class="step-head"><span class="step-no">1</span>绘制测区边界</div>
+          <div class="row two">
+            <button id="btnDrawArea" class="btn primary">绘制测区</button>
+            <button id="btnClearArea" class="btn ghost">清除测区</button>
+          </div>
+          <div class="muted small" id="areaInfo">未绘制测区。点击“绘制测区”后在地图上逐点点击，双击或按 Enter 完成。</div>
+        </div>
+        <div class="step">
+          <div class="step-head"><span class="step-no">2</span>航测参数</div>
+          <div class="row two">
+            <label>倾斜摄影模式
+              <select id="svOblique">
+                <option value="nadir">正射 · 下视单镜头 / 五镜头</option>
+                <option value="fiveLens">倾斜 · 五镜头相机</option>
+                <option value="swing">倾斜 · 单镜头摆动五向</option>
+                <option value="cross">倾斜 · 交叉双网格（十字交叉）</option>
+              </select>
+            </label>
+            <label>航线方向 (° 空=自动) <input id="svAngle" type="number" min="0" max="360" placeholder="自动(最长边)"></label>
+          </div>
+          <div class="row two" id="svCrossRow" hidden>
+            <label>交叉角 (° 第二组航线) <input id="svCrossAngle" type="number" min="30" max="90" value="90"></label>
+            <label>每点拍摄方向
+              <select id="svCrossShots">
+                <option value="sidesNadir">左斜 + 右斜 + 下视（3 张）</option>
+                <option value="sides">左斜 + 右斜（2 张）</option>
+              </select>
+            </label>
+          </div>
+          <div class="row two">
+            <label id="svOrientLabel">倾斜朝向方式
+              <select id="svOrient" title="云台不支持左右旋转时用机头转向实现左右倾斜拍摄">
+                <option value="aircraft">机头转向（云台仅俯仰 · 推荐）</option>
+                <option value="gimbal">云台偏航（云台可左右旋转）</option>
+              </select>
+            </label>
+            <label id="svTiltLabel">倾斜云台角度 (°) <input id="svTilt" type="number" min="15" max="80" step="5" value="45"></label>
+          </div>
+          <div class="row two">
+            <div class="field">
+              <span class="field-label">测区外扩 (m)</span>
+              <span class="margin-ctl">
+                <input id="svMargin" type="number" min="0" max="500" step="1" value="0" title="直接输入数值即可生效（自动退出“自动”模式）">
+                <label class="inline-ctl" title="勾选后按半个像幅自动计算，取消勾选可手动输入"><input type="checkbox" id="svMarginAuto" checked> 自动</label>
+              </span>
+            </div>
+            <label>飞行速度 (m/s)<input id="svSpeed" type="number" min="1" max="15" step="0.5" value="5"></label>
+          </div>
+          <div class="row">
+            <div class="cam-summary" id="svCamInfo" style="width:100%"></div>
+          </div>
+          <div class="row two">
+            <label>航向重叠率 (%)<input id="svFwd" type="number" min="10" max="95" step="0.5" value="80"></label>
+            <label title="沿航向相邻两张照片的距离 = 航向像幅 × (1 − 航向重叠率)，可直接输入">拍照间距 (m) <input id="svPhotoSpacing" type="number" min="0.05" step="0.1" title="直接输入即自动换算航向重叠率"></label>
+          </div>
+          <div class="row two">
+            <label>旁向重叠率 (%)<input id="svSide" type="number" min="10" max="95" step="0.5" value="70"></label>
+            <label title="相邻航带的距离 = 旁向像幅 × (1 − 旁向重叠率)，可直接输入">航带间距 (m) <input id="svLineSpacing" type="number" min="0.05" step="0.5" title="直接输入即自动换算旁向重叠率"></label>
+          </div>
+          <div class="row two">
+            <label>相对起飞点航高 (m)<input id="svAlt" type="number" min="5" max="1500" value="100"></label>
+            <label>目标 GSD (cm/px)<input id="svGsd" type="number" min="0.2" max="30" step="0.05" value="2.67"></label>
+          </div>
+        </div>
+        <div class="step">
+          <div class="step-head"><span class="step-no">3</span>边界立面补充航线（可选）</div>
+          <label class="check"><input type="checkbox" id="svBoundary"> 沿测区边界环绕，倾斜拍摄立面</label>
+          <div class="row three" id="svBoundaryOpts">
+            <label>内偏距 (m)<input id="svBdist" type="number" min="1" max="500" value="30"></label>
+            <label>俯仰角 (°)<input id="svBPitch" type="number" min="-90" max="0" value="-45"></label>
+            <label>重叠率 (%)<input id="svBov" type="number" min="10" max="90" value="60"></label>
+          </div>
+        </div>
+        <div class="row">
+          <button id="btnGenSurvey" class="btn primary block">生成航测航线</button>
+        </div>
+        <div id="svMeta" class="meta-box"></div>
+        <div id="svWarnings" class="warn-box"></div>
+        <div class="row two" id="svEditRow" hidden>
+          <button id="btnSurveyToHand" class="btn ghost">转为手绘航点编辑</button>
+        </div>
+      </div>
+
+      <!-- 环绕航线 -->
+      <div id="tab-orbit" class="tab-pane">
+        <div class="step">
+          <div class="step-head"><span class="step-no">1</span>选择兴趣点</div>
+          <div class="row">
+            <button id="btnPickPoi" class="btn primary block">在地图上点选兴趣点</button>
+          </div>
+          <div class="row two">
+            <label>中心纬度<input id="orbLat" type="number" step="0.000001"></label>
+            <label>中心经度<input id="orbLng" type="number" step="0.000001"></label>
+          </div>
+        </div>
+        <div class="step">
+          <div class="step-head"><span class="step-no">2</span>环绕参数</div>
+          <div class="row two">
+            <label>环绕半径 (m)<input id="orbRadius" type="number" min="2" max="5000" value="50"></label>
+            <label>航高 (m, 相对起飞点)<input id="orbAlt" type="number" min="5" max="1500" value="80"></label>
+          </div>
+          <div class="row two">
+            <label>兴趣点高度 (m, 相对起飞点)<input id="orbPoiH" type="number" value="0"></label>
+            <label>飞行速度 (m/s)<input id="orbSpeed" type="number" min="1" max="15" step="0.5" value="5"></label>
+          </div>
+          <div class="row two">
+            <label>起始角度 (° 0=北 顺时针)<input id="orbStart" type="number" min="0" max="360" value="0"></label>
+            <label>结束角度 (° 360=整圈)<input id="orbEnd" type="number" min="1" max="360" value="360"></label>
+          </div>
+          <div class="row two">
+            <label>航点数量 (空=自动)<input id="orbCount" type="number" min="2" max="360" placeholder="自动"></label>
+            <label class="check inline"><input type="checkbox" id="orbAutoPitch" checked> 云台自动对准兴趣点</label>
+          </div>
+          <div class="row" id="orbManualPitchRow" hidden>
+            <label>云台俯仰 (°)<input id="orbPitch" type="number" min="-90" max="30" value="-30"></label>
+          </div>
+        </div>
+        <div class="row">
+          <button id="btnGenOrbit" class="btn primary block">生成环绕航线</button>
+        </div>
+        <div id="orbMeta" class="meta-box"></div>
+        <div id="orbWarnings" class="warn-box"></div>
+      </div>
+    </section>
+  </aside>
+
+  <main id="mapWrap">
+    <div id="map"></div>
+    <div id="mapHint" class="map-hint" hidden></div>
+    <div id="mapCoords" class="map-coords">—</div>
+  </main>
+
+  <aside id="rightPanel" class="panel right">
+    <section class="card">
+      <div class="card-title">航线统计</div>
+      <div class="kpis" id="kpis"></div>
+      <div class="meta-line" id="statBasis"></div>
+      <div id="statWarnings" class="warn-box"></div>
+    </section>
+
+    <section class="card">
+      <div class="card-title">航点列表 <span class="muted small" id="wpCountLabel"></span>
+        <button id="btnToHand" class="btn tiny ghost" hidden>转为手绘编辑</button>
+      </div>
+      <div class="wp-list" id="wpList"></div>
+      <div class="wp-editor" id="wpEditor" hidden></div>
+    </section>
+
+    <section class="card">
+      <details id="settingsDetails">
+        <summary class="card-title">全局设置 / 机型与相机</summary>
+        <div class="settings-body">
+          <div class="row">
+            <label>机型 / 相机预设
+              <select id="gsCamera"></select>
+            </label>
+          </div>
+          <div class="cam-note muted small" id="gsCamNote"></div>
+          <div id="gsCamCustom" class="row three" hidden>
+            <label>传感器宽 (mm)<input id="gsSensorW" type="number" step="0.1"></label>
+            <label>传感器高 (mm)<input id="gsSensorH" type="number" step="0.1"></label>
+            <label>焦距 (mm)<input id="gsFocal" type="number" step="0.01"></label>
+            <label>照片宽 (px)<input id="gsImgW" type="number"></label>
+            <label>照片高 (px)<input id="gsImgH" type="number"></label>
+            <label>单张大小 (MB)<input id="gsPhotoMB" type="number" step="0.5"></label>
+          </div>
+          <div class="row two">
+            <label>全局飞行速度 (m/s)<input id="gsAutoSpeed" type="number" min="1" max="15" step="0.5"></label>
+            <label>安全起飞高度 (m)<input id="gsSecHeight" type="number" min="1.2" max="1500" step="1"></label>
+          </div>
+          <div class="row two">
+            <label>过渡速度 (m/s)<input id="gsTransSpeed" type="number" min="1" max="15" step="0.5"></label>
+            <label>单块电池续航 (分钟)<input id="gsEndurance" type="number" min="5" max="120"></label>
+          </div>
+          <div class="row two">
+            <label>航线完成动作
+              <select id="gsFinish">
+                <option value="goHome">返航 (goHome)</option>
+                <option value="noAction">悬停原地 (noAction)</option>
+                <option value="autoLand">原地降落 (autoLand)</option>
+                <option value="gotoFirstWaypoint">回到首航点 (gotoFirstWaypoint)</option>
+              </select>
+            </label>
+            <label>失控动作
+              <select id="gsLost">
+                <option value="goBack">返航 (goBack)</option>
+                <option value="hover">悬停 (hover)</option>
+                <option value="landing">原地降落 (landing)</option>
+              </select>
+            </label>
+          </div>
+          <div class="row two">
+            <label>电量预留 (%)<input id="gsReserve" type="number" min="0" max="60"></label>
+            <div>
+              <div class="muted small">起飞点（高度基准 & 返航距离估算）</div>
+              <div class="row two tight">
+                <button id="gsTakeoffBtn" class="btn ghost tiny">地图选择</button>
+                <button id="gsTakeoffClear" class="btn ghost tiny">清除</button>
+              </div>
+              <div class="muted small" id="gsTakeoffInfo">未设置</div>
+            </div>
+          </div>
+          <details class="adv">
+            <summary>高级：WPML 机型枚举值</summary>
+            <div class="row three">
+              <label>droneEnumValue<input id="gsDroneEnum" type="number" placeholder="留空=不写入"></label>
+              <label>droneSubEnumValue<input id="gsDroneSub" type="number" placeholder="留空=不写入"></label>
+              <label>payloadEnumValue<input id="gsPayloadEnum" type="number" placeholder="留空=不写入"></label>
+            </div>
+            <div class="row two">
+              <label>payloadSubEnumValue（P1 镜头 0/1/2）<input id="gsPayloadSub" type="number" min="0"></label>
+              <label>payloadLensIndex<input id="gsLensIndex" type="text"></label>
+            </div>
+            <div class="row">
+              <div class="muted small adv-note">切换预设会自动填入，一般无需修改。行业机型示例：M3E 77/0 + 66、M3T 77/1 + 67、M30 67/0 + 52、M4E 99/0 + 88、M4T 99/1 + 89、M3D 91/0 + 80、M350 89/0 + P1 50/1。Mavic 4 Pro / Mini / Air 等消费级 DJI Fly 机型上云 API 无枚举值，预设默认留空（KMZ 不写入 droneInfo / payloadInfo）。</div>
+            </div>
+          </details>
+        </div>
+      </details>
+    </section>
+  </aside>
+</div>
+
+<div id="toast" class="toast" hidden></div>
+
+<script src="vendor/leaflet/leaflet.js?v=1.9.4"></script>
+<script src="js/geo.js?v=20261222i"></script>
+<script src="js/camera.js?v=20261222i"></script>
+<script src="js/planner.js?v=20261222i"></script>
+<script src="js/zip.js?v=20261222i"></script>
+<script src="js/wpml.js?v=20261222i"></script>
+<script src="js/export.js?v=20261222i"></script>
+<script src="js/kmz.js?v=20261222i"></script>
+<script src="js/app.js?v=20261222i"></script>
+</body>
+</html>
