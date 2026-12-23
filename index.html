@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>无人机航线规划</title>
 <link rel="stylesheet" href="vendor/leaflet/leaflet.css?v=1.9.4">
-<link rel="stylesheet" href="css/style.css?v=20261222j">
+<link rel="stylesheet" href="css/style.css?v=20261222k">
 </head>
 <body>
 <div id="app">
@@ -100,10 +100,10 @@
           <div class="row two" id="svCrossRow" hidden>
             <label>交叉角 (° 第二组航线) <input id="svCrossAngle" type="number" min="30" max="90" value="90"></label>
             <label>每点拍摄方向
-              <select id="svCrossShots" title="“每航点仅拍 1 张”：左斜、右斜各飞一遍，每个航点只触发一次拍照、不拍下视">
+              <select id="svCrossShots" title="“每航点仅拍 1 张”：每个航点按当前飞行方向前倾拍 1 张（不左右偏航、不拍下视）">
                 <option value="sidesNadir">左斜 + 右斜 + 下视（3 张）</option>
                 <option value="sides">左斜 + 右斜（2 张）</option>
-                <option value="single">每航点仅拍 1 张（左/右分遍，不拍下视）</option>
+                <option value="single">每航点仅拍 1 张（沿飞行方向前倾）</option>
               </select>
             </label>
           </div>
@@ -304,13 +304,13 @@
 <div id="toast" class="toast" hidden></div>
 
 <script src="vendor/leaflet/leaflet.js?v=1.9.4"></script>
-<script src="js/geo.js?v=20261222j"></script>
-<script src="js/camera.js?v=20261222j"></script>
-<script src="js/planner.js?v=20261222j"></script>
-<script src="js/zip.js?v=20261222j"></script>
-<script src="js/wpml.js?v=20261222j"></script>
-<script src="js/export.js?v=20261222j"></script>
-<script src="js/kmz.js?v=20261222j"></script>
-<script src="js/app.js?v=20261222j"></script>
+<script src="js/geo.js?v=20261222k"></script>
+<script src="js/camera.js?v=20261222k"></script>
+<script src="js/planner.js?v=20261222k"></script>
+<script src="js/zip.js?v=20261222k"></script>
+<script src="js/wpml.js?v=20261222k"></script>
+<script src="js/export.js?v=20261222k"></script>
+<script src="js/kmz.js?v=20261222k"></script>
+<script src="js/app.js?v=20261222k"></script>
 </body>
 </html>
