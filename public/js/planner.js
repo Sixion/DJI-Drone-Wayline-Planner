@@ -119,7 +119,7 @@
     const isOblique = obliqueMode !== 'nadir';
     const tiltDeg = clamp(num(params.tiltDeg, 45), 15, 80);
     const crossAngle = clamp(num(params.crossAngle, 90), 30, 90);
-    const crossShots = params.crossShots === 'sides' ? 'sides' : 'sidesNadir';
+    const crossShots = ['sides', 'sidesNadir', 'single'].includes(params.crossShots) ? params.crossShots : 'sidesNadir';
     // How oblique shots are aimed: 'aircraft' = rotate the aircraft nose (works with pitch-only gimbals, e.g. Mavic 4 Pro);
     // 'gimbal' = rotate the gimbal yaw (only for gimbals that support panning).
     const orientMode = params.orientMode === 'gimbal' ? 'gimbal' : 'aircraft';
@@ -231,8 +231,18 @@
         passList.push({ kind: 'oblique', tag: '_R', azimuth: gridAngle + 90 });
         passList.push({ kind: 'oblique', tag: '_B', azimuth: gridAngle + 180 });
         passList.push({ kind: 'oblique', tag: '_L', azimuth: gridAngle - 90 });
+      } else if (obliqueMode === 'cross' && crossShots === 'single') {
+        // One photo per waypoint: left/right obliques get one pass each (no nadir).
+        // aircraft aim: separate fixed-heading passes; gimbal aim: separate gimbal-yaw passes.
+        if (orientMode === 'aircraft') {
+          passList.push({ kind: 'oblique', tag: '_R', azimuth: gridAngle + 90 });
+          passList.push({ kind: 'oblique', tag: '_L', azimuth: gridAngle - 90 });
+        } else {
+          passList.push({ kind: 'gimbal-oblique', tag: '_R', yaw: 90 });
+          passList.push({ kind: 'gimbal-oblique', tag: '_L', yaw: -90 });
+        }
       } else if (obliqueMode === 'cross' && aircraftAim) {
-        passList.push({ kind: 'oblique', tag: '_R', azimuth: gridAngle + 90, withNadir: crossShots !== 'sides' });
+        passList.push({ kind: 'oblique', tag: '_R', azimuth: gridAngle + 90, withNadir: crossShots === 'sidesNadir' });
         passList.push({ kind: 'oblique', tag: '_L', azimuth: gridAngle - 90 });
       } else {
         passList.push({ kind: 'single' });
@@ -266,6 +276,14 @@
                 stop: isLast, gimbalPitch: -90,
                 actions: [{ func: 'takePhoto', suffix: suffix + pass.tag }], role: 'survey',
               });
+              surveyStations++;
+            } else if (pass.kind === 'gimbal-oblique') {
+              const acts = [
+                { func: 'gimbalRotate', pitch: -tiltDeg, yawEnable: true, yaw: pass.yaw, yawBase: 'aircraft', time: 0.5 },
+                { func: 'takePhoto', suffix: suffix + pass.tag },
+                { func: 'gimbalRotate', pitch: -tiltDeg, yawEnable: true, yaw: 0, yawBase: 'aircraft', time: 0.4 },
+              ];
+              addWaypoint(st.u, st.v, { headingMode: 'followWayline', headingAngle: 0, stop: isLast, gimbalPitch: null, actions: acts, role: 'survey' });
               surveyStations++;
             } else {
               const acts = [{ func: 'takePhoto', suffix: suffix + pass.tag }];
@@ -333,8 +351,9 @@
       else warnings.push('单镜头摆动五向（云台偏航）：每个拍照点停稳后由云台依次转向 正下方 + 前/右/后/左（俯仰 -' + tiltDeg + '°）拍 5 张，需云台支持左右旋转');
     }
     if (obliqueMode === 'cross') {
-      if (orientMode === 'aircraft') warnings.push('交叉倾斜（机头转向）：两组航线夹角 ' + crossAngle + '°，每条航线左右倾斜各飞一遍（机头分别朝 航线方向 ±90°，云台俯仰 -' + tiltDeg + '°）得到 4 个倾斜方向，无需云台左右旋转' + (crossShots === 'sides' ? '；不含下视' : '；右倾斜那遍加拍下视'));
-      else warnings.push('交叉倾斜（云台偏航）：两组航线夹角 ' + crossAngle + '°，每点云台偏航 ±90° + 俯仰 -' + tiltDeg + '° 拍 ' + (crossShots === 'sides' ? '左斜 + 右斜 2 张' : '右斜 + 左斜 + 下视 3 张') + '，需云台支持左右旋转');
+      const singleTxt = '左斜、右斜各飞一遍，每个航点只拍 1 张（不含下视）';
+      if (orientMode === 'aircraft') warnings.push('交叉倾斜（机头转向）：两组航线夹角 ' + crossAngle + '°，' + (crossShots === 'single' ? '左斜、右斜各飞一遍（机头分别朝 航线方向 ±90°，云台俯仰 -' + tiltDeg + '°），每个航点只拍 1 张，不含下视，得到 4 个倾斜方向' : '每条航线左右倾斜各飞一遍（机头分别朝 航线方向 ±90°，云台俯仰 -' + tiltDeg + '°）得到 4 个倾斜方向' + (crossShots === 'sides' ? '；不含下视' : '；右倾斜那遍加拍下视')) + '，无需云台左右旋转');
+      else warnings.push('交叉倾斜（云台偏航）：两组航线夹角 ' + crossAngle + '°，' + (crossShots === 'single' ? singleTxt + '（云台偏航 ±90° + 俯仰 -' + tiltDeg + '° 分两遍）' : '每点云台偏航 ±90° + 俯仰 -' + tiltDeg + '° 拍 ' + (crossShots === 'sides' ? '左斜 + 右斜 2 张' : '右斜 + 左斜 + 下视 3 张')) + '，需云台支持左右旋转');
     }
     if (obliqueMode === 'fiveLens') warnings.push('五镜头相机模式：一次拍照触发 5 个镜头成像（含 4 个倾斜镜头），请按实际五镜头相机的倾斜角修改相机参数；主航线云台保持 -90° 下视');
     if (margin > 0.05) warnings.push('测区边界外扩 ' + round(margin, 1) + ' m：航线与拍照点网格在测区边界外各扩 ' + round(margin, 1) + ' m，像幅还会再向外延伸半个像幅，确保边界完整覆盖');

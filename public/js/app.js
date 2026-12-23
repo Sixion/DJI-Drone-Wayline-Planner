@@ -212,7 +212,7 @@
       tiltDeg: clampNum($('svTilt').value, 15, 80, 45),
       orientMode: $('svOrient').value === 'gimbal' ? 'gimbal' : 'aircraft',
       crossAngle: clampNum($('svCrossAngle').value, 30, 90, 90),
-      crossShots: $('svCrossShots').value === 'sides' ? 'sides' : 'sidesNadir',
+      crossShots: ['sides', 'sidesNadir', 'single'].includes($('svCrossShots').value) ? $('svCrossShots').value : 'sidesNadir',
       margin: $('svMarginAuto').checked ? null : clampNum($('svMargin').value, 0, 500, 0),
       boundary: {
         enabled: $('svBoundary').checked,
@@ -315,7 +315,7 @@
     $('svTilt').value = p.tiltDeg ?? 45;
     $('svOrient').value = p.orientMode === 'gimbal' ? 'gimbal' : 'aircraft';
     $('svCrossAngle').value = p.crossAngle ?? 90;
-    $('svCrossShots').value = p.crossShots === 'sides' ? 'sides' : 'sidesNadir';
+    $('svCrossShots').value = ['sides', 'sidesNadir', 'single'].includes(p.crossShots) ? p.crossShots : 'sidesNadir';
     $('svMarginAuto').checked = p.margin == null;
     $('svMargin').value = p.margin == null ? autoMarginValue() : p.margin;
     const b = p.boundary || {};
@@ -794,7 +794,7 @@
       ];
       if (meta.tiltDeg != null) items.push(['云台倾斜俯仰', '-' + meta.tiltDeg + '°']);
       if (meta.orientMode) items.push(['倾斜朝向方式', meta.orientMode === 'aircraft' ? '机头转向（固定航向）' : '云台偏航旋转']);
-      if (meta.obliqueMode === 'cross') items.push(['交叉角 / 每点张数', meta.crossAngle + '° / ' + (meta.crossShots === 'sides' ? '2 张' : '3 张')]);
+      if (meta.obliqueMode === 'cross') items.push(['交叉角 / 每点张数', meta.crossAngle + '° / ' + (meta.crossShots === 'single' ? '每航点 1 张' : meta.crossShots === 'sides' ? '2 张' : '3 张')]);
       if (meta.margin) items.push(['测区外扩', meta.margin + ' m']);
       if (meta.boundaryStations) items.push(['边界立面补充点', meta.boundaryStations + ' 个']);
       svHtml = items.map(([k, v]) => `<div class="mi"><div class="k">${k}</div><div class="v">${v}</div></div>`).join('');

@@ -491,3 +491,35 @@ console.log('\nDONE');
   if (kmzMini.templateXml.includes('wpml:droneInfo') || kmzMini.templateXml.includes('wpml:payloadInfo')) throw new Error('consumer KMZ should omit droneInfo/payloadInfo');
   console.log('expanded presets + P1/M4E/consumer enum export OK');
 }
+
+// 15. Cross mode "每航点仅拍 1 张" (crossShots = single) — aircraft & gimbal orientations
+{
+  const baseCross = { polygon, altitude: 100, forwardOverlap: 78, sideOverlap: 65, speed: 5, angleDeg: null, obliqueMode: 'cross', tiltDeg: 40, crossAngle: 90, margin: null, boundary: { enabled: false } };
+  // aircraft aim: 2 passes per grid, 1 photo each, no nadir, no gimbal yaw rotation
+  const ra = K.buildSurvey(Object.assign({}, baseCross, { crossShots: 'single', orientMode: 'aircraft' }), settings);
+  const sa = ra.waypoints.filter((w) => w.role === 'survey');
+  if (sa.some((w) => (w.actions || []).filter((a) => a.func === 'takePhoto').length !== 1)) throw new Error('aircraft single: some waypoint has != 1 photo');
+  if (sa.some((w) => (w.actions || []).some((a) => a.func === 'gimbalRotate'))) throw new Error('aircraft single: unexpected gimbalRotate');
+  if (ra.meta.totalPhotos !== sa.length) throw new Error('aircraft single photo count mismatch');
+  if (ra.waypoints.filter((w) => w.role === 'transit').length !== 4) throw new Error('aircraft single: expected 4 transit points');
+  console.log('== cross single-shot (aircraft) ==', { wps: ra.waypoints.length, surveys: sa.length, photos: ra.meta.totalPhotos, transits: 4, maxPhotosPerWp: Math.max(...sa.map((w) => w.actions.filter((a) => a.func === 'takePhoto').length)) });
+
+  // gimbal aim: 2 gimbal-yaw passes per grid, 1 photo each (no nadir)
+  const rg = K.buildSurvey(Object.assign({}, baseCross, { crossShots: 'single', orientMode: 'gimbal' }), settings);
+  const sg = rg.waypoints.filter((w) => w.role === 'survey');
+  if (sg.some((w) => (w.actions || []).filter((a) => a.func === 'takePhoto').length !== 1)) throw new Error('gimbal single: some waypoint has != 1 photo');
+  const yaws = new Set(sg.map((w) => w.actions.find((a) => a.func === 'gimbalRotate' && a.yawEnable).yaw));
+  if (yaws.size !== 2 || !yaws.has(90) || !yaws.has(-90)) throw new Error('gimbal single: expected yaw ±90 passes, got ' + Array.from(yaws));
+  if (rg.meta.totalPhotos !== sg.length) throw new Error('gimbal single photo count mismatch');
+  const kmzG = K.buildKmz(K.normalizeRoute({ name: '每点单张', type: 'survey', settings, waypoints: rg.waypoints, area: rg.area, meta: rg.meta, warnings: rg.warnings, params: null }));
+  const takeCount = (kmzG.waylinesXml.match(/<wpml:actionActuatorFunc>takePhoto<\/wpml:actionActuatorFunc>/g) || []).length;
+  if (takeCount !== sg.length) throw new Error('KMZ takePhoto count ' + takeCount + ' != ' + sg.length);
+  console.log('== cross single-shot (gimbal) ==', { wps: rg.waypoints.length, surveys: sg.length, photos: rg.meta.totalPhotos, yaws: Array.from(yaws), transits: rg.waypoints.filter((w) => w.role === 'transit').length, kmzTakePhotos: takeCount });
+
+  // regression: sidesNadir still gives 2-photo (R+nadir) and 1-photo (L) waypoints in aircraft mode
+  const rn = K.buildSurvey(Object.assign({}, baseCross, { crossShots: 'sidesNadir', orientMode: 'aircraft' }), settings);
+  const dist = {};
+  rn.waypoints.filter((w) => w.role === 'survey').forEach((w) => { const n = w.actions.filter((a) => a.func === 'takePhoto').length; dist[n] = (dist[n] || 0) + 1; });
+  if (!dist[1] || !dist[2]) throw new Error('regression: sidesNadir aircraft should have 1- and 2-photo waypoints');
+  console.log('sidesNadir aircraft photo distribution (unchanged):', dist);
+}
